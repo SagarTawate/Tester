@@ -1,0 +1,169 @@
+package com.hpy.pg.otp.util;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.security.KeyFactory;
+import java.security.KeyManagementException;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.CertificateException;
+import java.security.spec.PKCS8EncodedKeySpec;
+
+import javax.net.ssl.SSLContext;
+
+import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
+import org.apache.http.conn.ssl.TrustStrategy;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
+import org.apache.http.ssl.SSLContexts;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+//import org.apache.tomcat.util.codec.binary.Base64;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
+
+import com.hpy.pg.otp.constants.ConstantsProperties;
+import com.hpy.pg.otp.constants.Errormessage;
+
+
+@Component
+public class SignatureStr implements Errormessage {
+	private static transient final Logger logger = LogManager.getLogger(SignatureStr.class);
+			
+	@Autowired
+	ConstantsProperties constantsProperties;
+	
+	
+	private static final char[] HEX_ARRAY = "0123456789ABCDEF".toCharArray();
+
+	public static String signSHA256RSA_PROD(String input, String realPK) throws Exception {
+        try {
+         byte[] b1 = org.apache.tomcat.util.codec.binary.Base64.decodeBase64(realPK); // Base64.getDecoder().decode(realPK);
+         PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(b1);
+         KeyFactory kf = KeyFactory.getInstance("RSA");
+ 
+         Signature privateSignature = Signature.getInstance("SHA256withRSA");
+         privateSignature.initSign(kf.generatePrivate(spec));
+         privateSignature.update(input.getBytes("UTF-8"));
+         byte[] s = privateSignature.sign();
+        // return Base64.encodeBase64String(s);
+        return byteArrayToHex(s).toLowerCase();
+               }catch (Exception e) {
+            	   logger.error("Sign Exception : " , e);
+                     
+               return null;
+               }
+        
+}
+    public static String byteArrayToHex(byte[] s)
+    {
+           char[] hexChars = new char[s.length * 2];
+               for (int j = 0; j < s.length; j++) {
+                   int v = s[j] & 0xFF;
+                   hexChars[j * 2] = HEX_ARRAY[v >>> 4];
+                   hexChars[j * 2 + 1] = HEX_ARRAY[v & 0x0F];
+               }
+               return new String(hexChars);
+    }
+
+    
+    //API call For signSHA256RSA by 
+public  String  signSHA256RSA1_UAT(String input, String realPK) {
+	ResponseEntity<String> response = null;
+	RestTemplate restTemplate = null;
+	HttpHeaders headers = new HttpHeaders();
+	headers.setContentType(MediaType.TEXT_PLAIN);
+	HttpEntity<String> entity = new HttpEntity<String>(input, headers);
+	try {
+		restTemplate = restTemplate();
+		logger.info("signSHA256RSA  Request :: {} ",entity);
+		response = restTemplate.postForEntity("http://localhost:8089/encsign", entity, String.class);
+		logger.info("signSHA256RSA response  :: {} ",entity);
+		return response.getBody();
+	} catch (KeyManagementException | KeyStoreException | NoSuchAlgorithmException e) {
+		
+	}
+	return null;
+	
+	
+	
+	
+	
+	
+}
+    
+ //UAT
+public  PrivateKey generatePrivateKey() throws NoSuchAlgorithmException, CertificateException, IOException, KeyStoreException, UnrecoverableKeyException{
+    KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+        //Jks file path 
+    FileInputStream fis;
+    PrivateKey privateKey = null;
+    try {
+    	//unlimited23.hitachi-pay.jks rename for UAT unlimited23UAT.hitachi-pay.jks
+        fis = new FileInputStream(constantsProperties.certificateSignaturePath+"unlimited23UAT.hitachi-pay.jks");
+        System.out.println(" fis :: " +fis);
+        keyStore.load(fis, "hitachi@123".toCharArray());
+         privateKey = (PrivateKey) keyStore.getKey("tomcat", "hitachi@123".toCharArray());
+    } catch (Exception e) {
+        System.out.println("e--"+e);
+            
+    }
+    return privateKey;
+}
+    
+public  String signSHA256RSA(String data,String realPK) throws Exception 
+{
+	logger.info(" signatureCertificate {} ",constantsProperties.signatureCertificate);
+	//if(constantsProperties.signatureCertificate.equalsIgnoreCase("UAT")) {
+	
+		/*
+		 * //PrivateKey privatekey = generatePrivateKey(); // Signature sign =
+		 * Signature.getInstance("SHA256withRSA"); // sign.initSign(privatekey);
+		 * //sign.update(data.getBytes()); //
+		 * logger.info(" Base64  SHA256RSA {} ",Base64.getEncoder().encodeToString(sign.
+		 * sign())); // return new
+		 * String(Base64.getEncoder().encodeToString(sign.sign()));
+		 */     //   return signSHA256RSA1_UAT(data,realPK);
+//	}else {
+		return signSHA256RSA_PROD(data,realPK);
+//	}
+}
+
+
+
+// RestTemplate method for bepgAuth
+@Bean(name = "sign")
+private static RestTemplate restTemplate()
+		throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
+	TrustStrategy acceptingTrustStrategy = new TrustStrategy() {
+		@Override
+		public boolean isTrusted(java.security.cert.X509Certificate[] chain, String authType)
+				throws java.security.cert.CertificateException {
+			return true;
+		}
+	};
+	SSLContext sslContext = SSLContexts.custom().loadTrustMaterial(null, acceptingTrustStrategy).build();
+
+	SSLConnectionSocketFactory csf = new SSLConnectionSocketFactory(sslContext);
+
+	CloseableHttpClient httpClient = HttpClients.custom().setSSLSocketFactory(csf)
+			// .setproxy(new HttpHost(ConstantsKeys.ipAddress, ConstantsKeys.portNumber))
+			.build();
+
+	HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
+
+	requestFactory.setHttpClient(httpClient);
+	return new RestTemplate(requestFactory);
+}
+}
