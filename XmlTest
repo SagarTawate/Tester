@@ -1,0 +1,152 @@
+package com.hpy.pg.otp.util;
+
+import java.security.KeyManagementException;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+
+import javax.net.ssl.SSLContext;
+
+import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
+import org.apache.http.conn.ssl.TrustStrategy;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
+import org.apache.http.ssl.SSLContexts;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.json.JSONObject;
+import org.json.XML;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import com.hpy.pg.otp.config.NpciApiUrlConfig;
+import com.hpy.pg.otp.constants.ConstantsProperties;
+import com.hpy.pg.otp.constants.Errormessage;
+import com.hpy.pg.otp.model.VRRequestModel;
+import com.hpy.pg.otp.npci.xml.initiate2.ConvertObjectToXml;
+
+@Service
+public class Initiate2NPCIXMLRequest  implements Errormessage{
+	private static transient final Logger logger = LogManager.getLogger(Initiate2NPCIXMLRequest.class);
+
+	@Autowired
+	ConstantsProperties constantsProperties;
+	@Autowired
+	NpciApiUrlConfig npciApiUrlConfig;
+	@Autowired
+	SignatureStr signatureStr;
+	
+	public JSONObject sendinitiate2NPCIRequest(VRRequestModel vrRequestModel,String tran_date,String tran_time,String stan) {
+		ConvertObjectToXml.getInstance();
+		ResponseEntity<String> response = null;
+		HttpHeaders headers = new HttpHeaders();
+		RestTemplate restTemplate;
+		String exp = vrRequestModel.getpExpiryDate();
+		String rRnConstant = GenerateRRN.calculateRetrievalRefNr();
+		/*
+		 * String tran_time=UtilityClasss.getcurrenttime(); String tran_date=
+		 * UtilityClasss.getcurrentdate();
+		 */
+		//String stan=UtilityClasss.getStan();
+		//String str = "&lt;paysecure&gt;&lt;card_no&gt;"+vrRequestModel.getpPAN()+"&lt;/card_no&gt;&lt;card_exp_date&gt;"+ exp.substring(2, 4) + "20" + exp.substring(0, 2)+"&lt;/card_exp_date&gt;&lt;language_code&gt;en&lt;/language_code&gt;&lt;auth_amount&gt;"+vrRequestModel.getpTranAmount()+"&lt;/auth_amount&gt;&lt;currency_code&gt;356&lt;/currency_code&gt;&lt;cvd2&gt;"+vrRequestModel.getpCVD2()+"&lt;/cvd2&gt;&lt;transaction_type_indicator&gt;DMS&lt;/transaction_type_indicator&gt;&lt;tid&gt;"+vrRequestModel.getpTID()+"&lt;/tid&gt;&lt;stan&gt;"+UtilityClasss.getStan() +"&lt;/stan&gt;&lt;tran_time&gt;"+UtilityClasss.getcurrenttime()+"&lt;/tran_time&gt;&lt;tran_date&gt;"+UtilityClasss.getcurrentdate()+"&lt;/tran_date&gt;&lt;mcc&gt;"+constantsProperties.mcc+"&lt;/mcc&gt;&lt;acquirer_institution_country_code&gt;356&lt;/acquirer_institution_country_code&gt;&lt;retrieval_ref_number&gt;"+rRnConstant+"&lt;/retrieval_ref_number&gt;&lt;card_acceptor_id&gt;"+vrRequestModel.getpMercID() +"&lt;/card_acceptor_id&gt;&lt;terminal_owner_name&gt;HPY&lt;/terminal_owner_name&gt;&lt;terminal_city&gt;Mumbai&lt;/terminal_city&gt;&lt;terminal_state_code&gt;MH&lt;/terminal_state_code&gt;&lt;terminal_country_code&gt;IN&lt;/terminal_country_code&gt;&lt;merchant_postal_code&gt;400051&lt;/merchant_postal_code&gt;&lt;merchant_telephone&gt;9987770081&lt;/merchant_telephone&gt;&lt;order_id&gt;123456&lt;/order_id&gt;&lt;BrowserUserAgent&gt;Mozilla/5.0 (Linux; Android 12; M2102K1G Build/SKQ1.211006.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/107.0.5304.105 Mobile Safari/537.36&lt;/BrowserUserAgent&gt;&lt;IPAddress&gt;172.16.18.40&lt;/IPAddress&gt;&lt;HTTPAccept&gt;*/*&lt;/HTTPAccept&gt;&lt;partner_id&gt;"+constantsProperties.partnerId +"&lt;/partner_id&gt;&lt;merchant_password&gt;&lt;/merchant_password&gt;&lt;token_authenticationValue&gt;AJkBBjloQQAgIhEjGAYVAAAAAAA=&lt;/token_authenticationValue&gt;&lt;/paysecure&gt;";
+
+
+		try {
+			restTemplate = restTemplate();
+			//String str2="&lt;paysecure&gt;&lt;card_no&gt;"+vrRequestModel.getpPAN()+"&lt;/card_no&gt;&lt;language_code&gt;en&lt;/language_code&gt;&lt;auth_amount&gt;"+vrRequestModel.getpTranAmount()+"&lt;/auth_amount&gt;&lt;card_exp_date&gt;"+exp.substring(2, 4) + "20" + exp.substring(0, 2)+"&lt;/card_exp_date&gt;&lt;transaction_type_indicator&gt;DMS&lt;/transaction_type_indicator&gt;&lt;currency_code&gt;356&lt;/currency_code&gt;&lt;stan&gt;"+stan+"&lt;/stan&gt;&lt;tran_time&gt;"+tran_time+"&lt;/tran_time&gt;&lt;tran_date&gt;"+tran_date+"&lt;/tran_date&gt;&lt;acquirer_institution_country_code&gt;356&lt;/acquirer_institution_country_code&gt;&lt;retrieval_ref_number&gt;"+rRnConstant+"&lt;/retrieval_ref_number&gt;&lt;card_acceptor_id&gt;"+vrRequestModel.getpMercID()+"&lt;/card_acceptor_id&gt;&lt;partner_card_acceptor_id&gt;"+vrRequestModel.getpMercID()+"&lt;/partner_card_acceptor_id&gt;&lt;terminal_owner_name&gt;HPY&lt;/terminal_owner_name&gt;&lt;partner_terminal_owner_name&gt;HPY&lt;/partner_terminal_owner_name&gt;&lt;terminal_city&gt;Mumbai&lt;/terminal_city&gt;&lt;terminal_state_code&gt;MH&lt;/terminal_state_code&gt;&lt;terminal_country_code&gt;IN&lt;/terminal_country_code&gt;&lt;merchant_postal_code&gt;400001&lt;/merchant_postal_code&gt;&lt;merchant_telephone&gt;45674567456752125626&lt;/merchant_telephone&gt;&lt;order_id&gt;order2JE8DCB&lt;/order_id&gt;&lt;custom1&gt;cust 1 sample&lt;/custom1&gt;&lt;custom2&gt;cust 2 sample&lt;/custom2&gt;&lt;custom3&gt;cust 3 sample&lt;/custom3&gt;&lt;app_id&gt;S&lt;/app_id &gt;&lt;custom5&gt;cust 5 sample&lt;/custom5&gt;&lt;cvd2&gt;"+vrRequestModel.getpCVD2()+"&lt;/cvd2&gt;&lt;tid&gt;"+vrRequestModel.getpTID()+"&lt;/tid&gt;&lt;partner_tid&gt;"+vrRequestModel.getpTID()+"&lt;/partner_tid&gt;&lt;mcc&gt;"+constantsProperties.mcc+"&lt;/mcc&gt;&lt;BrowserUserAgent&gt; Mozilla/5.0 (Windows NT 6.3; Win64; x64)AppleWebKit/537.36(KHTML,likeGecko)Chrome/61.0.3163.100 Safari/537.36&lt;/BrowserUserAgent&gt;&lt;partner_id&gt;"+constantsProperties.partnerId+"&lt;/partner_id&gt;&lt;IPAddress&gt;172.16.18.40&lt;/IPAddress&gt;&lt;HTTPAccept&gt;text/html,application/xhtml+xml,application/xml;&lt;/HTTPAccept&gt;&lt;/paysecure&gt;";
+			String str2="&lt;paysecure&gt;&lt;card_no&gt;"+vrRequestModel.getpPAN()+"&lt;/card_no&gt;&lt;language_code&gt;en&lt;/language_code&gt;&lt;auth_amount&gt;"+vrRequestModel.getpTranAmount()+"&lt;/auth_amount&gt;&lt;card_exp_date&gt;"+exp.substring(2, 4) + "20" + exp.substring(0, 2)+"&lt;/card_exp_date&gt;&lt;transaction_type_indicator&gt;DMS&lt;/transaction_type_indicator&gt;&lt;currency_code&gt;356&lt;/currency_code&gt;&lt;stan&gt;"+stan+"&lt;/stan&gt;&lt;tran_time&gt;"+tran_time+"&lt;/tran_time&gt;&lt;tran_date&gt;"+tran_date+"&lt;/tran_date&gt;&lt;acquirer_institution_country_code&gt;356&lt;/acquirer_institution_country_code&gt;&lt;retrieval_ref_number&gt;"+rRnConstant+"&lt;/retrieval_ref_number&gt;&lt;card_acceptor_id&gt;"+vrRequestModel.getpMercID()+"&lt;/card_acceptor_id&gt;&lt;partner_card_acceptor_id&gt;"+vrRequestModel.getpMercID()+"&lt;/partner_card_acceptor_id&gt;&lt;terminal_owner_name&gt;"+vrRequestModel.getpDBAName()+"&lt;/terminal_owner_name&gt;&lt;partner_terminal_owner_name&gt;"+vrRequestModel.getpDBAName()+"&lt;/partner_terminal_owner_name&gt;&lt;terminal_city&gt;Mumbai&lt;/terminal_city&gt;&lt;terminal_state_code&gt;MH&lt;/terminal_state_code&gt;&lt;terminal_country_code&gt;IN&lt;/terminal_country_code&gt;&lt;merchant_postal_code&gt;400001&lt;/merchant_postal_code&gt;&lt;merchant_telephone&gt;45674567456752125626&lt;/merchant_telephone&gt;&lt;order_id&gt;order2JE8DCB&lt;/order_id&gt;&lt;custom1&gt;cust 1 sample&lt;/custom1&gt;&lt;custom2&gt;cust 2 sample&lt;/custom2&gt;&lt;custom3&gt;cust 3 sample&lt;/custom3&gt;&lt;app_id&gt;S&lt;/app_id &gt;&lt;custom5&gt;cust 5 sample&lt;/custom5&gt;&lt;cvd2&gt;"+vrRequestModel.getpCVD2()+"&lt;/cvd2&gt;&lt;tid&gt;"+vrRequestModel.getpTID()+"&lt;/tid&gt;&lt;partner_tid&gt;"+vrRequestModel.getpTID()+"&lt;/partner_tid&gt;&lt;mcc&gt;"+constantsProperties.mcc+"&lt;/mcc&gt;&lt;BrowserUserAgent&gt; Mozilla/5.0 (Windows NT 6.3; Win64; x64)AppleWebKit/537.36(KHTML,likeGecko)Chrome/61.0.3163.100 Safari/537.36&lt;/BrowserUserAgent&gt;&lt;partner_id&gt;"+constantsProperties.partnerId+"&lt;/partner_id&gt;&lt;IPAddress&gt;172.16.18.40&lt;/IPAddress&gt;&lt;HTTPAccept&gt;text/html,application/xhtml+xml,application/xml;&lt;/HTTPAccept&gt;&lt;/paysecure&gt;";
+			str2=str2.trim();
+		//String	base64Encode = Base64Encode.base64EncodeRequest(str2);
+			String xmlSample = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:mer=\"https://paysecure/merchant.soap.header/\" xmlns:mer1=\"https://paysecure/merchant.soap/\">"
+					+ "<soapenv:Header><RequestorCredentials xmlns=\"https://paysecure/merchant.soap.header/\">"
+					+ "<CallerID>"+ constantsProperties.callerid.trim() + "</CallerID>"
+					+ "<Token>"   + constantsProperties.token.trim()    + "</Token>" + "<UserCredentials>" + "<Password> </Password>"
+					+ "<UserID>"  + constantsProperties.userid.trim()   + "</UserID>" + "</UserCredentials>" 
+					+ "<Version>" + constantsProperties.initiate2version.trim() + "</Version>"
+					+ "</RequestorCredentials></soapenv:Header><soapenv:Body>"
+					+ "<CallPaySecure xmlns=\"https://paysecure/merchant.soap/\">"
+					+ "<strCommand>initiate2</strCommand>"
+					+ "<strXML>"+str2+"</strXML>"
+					+ "<strSignature>"+  signatureStr.signSHA256RSA(str2, npciApiUrlConfig.STR_PRIVATE_KEY)+"</strSignature>"
+					+ "</CallPaySecure></soapenv:Body></soapenv:Envelope>";
+
+			headers.add("content-type", "application/soap+xml");
+			HttpEntity<String> entity = new HttpEntity<>(xmlSample, headers);
+			logger.info("Initiate2Service NPCI CheckBin2RupayService entity Request   :: {} ", entity);
+			logger.info("Initiate2Service NPCI CheckBin2RupayService URL   :: {} ", constantsProperties.initiate2url);
+			if (ENVIRONMENT.equalsIgnoreCase(constantsProperties.environment)) {
+				SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+				//Proxy proxy = new Proxy(Type.HTTP, new InetSocketAddress(constantsProperties.proxyIpAddress, constantsProperties.proxyportNumber));
+				//requestFactory.setProxy(proxy);
+				restTemplate = new RestTemplate(requestFactory);
+			} else {
+				restTemplate = restTemplate();
+			}
+			
+			response = restTemplate.postForEntity(constantsProperties.initiate2url, entity, String.class);
+			
+			
+			logger.info(" RESPONSE ::::::::::::::::::: :: {} ",response);
+
+			JSONObject soapDatainJsonObject = XML.toJSONObject(response.getBody().replaceAll("&lt;", "<").replaceAll("&gt;", ">"));
+			JSONObject jsonEnvelope=	(JSONObject) soapDatainJsonObject.get("soap:Envelope");	
+			JSONObject jsonBody=	(JSONObject)jsonEnvelope.get("soap:Body");
+			JSONObject jsonCallPaySecureResponse=	(JSONObject)jsonBody.get("CallPaySecureResponse");	
+			JSONObject jsonCallPaySecureResult=	(JSONObject)jsonCallPaySecureResponse.get("CallPaySecureResult");	
+			JSONObject jsonpaysecure=	(JSONObject)jsonCallPaySecureResult.get("paysecure");
+			
+			
+			
+			//added retrieval_ref_number for NPIC Request and Response.
+			logger.info(vrRequestModel.getpTID()+" HPY generated Retrieval_ref_number :: {} ",rRnConstant);
+			jsonpaysecure.put("retrieval_ref_number", rRnConstant);
+			//jsonpaysecure.put("tran_time", tran_time);
+			//jsonpaysecure.put("tran_date", tran_date);
+			//jsonpaysecure.put("stan", stan);
+			logger.info("================================================================================\n");
+		logger.info("Initiate2Service NPCI CheckBin2RupayService Clear responsebody paysecure :: {} ",jsonpaysecure);
+
+			return jsonpaysecure;	
+		
+		} catch (Exception e) {
+		logger.error("Error Initiate2Service : {} ",e.getMessage());
+		}
+
+		return null;
+
+	}
+
+	// Rest Template method service for Initiate2
+	@Bean(name = "initiate2xml")
+	private static RestTemplate restTemplate()
+			throws KeyStoreException, NoSuchAlgorithmException, KeyManagementException {
+		TrustStrategy acceptingTrustStrategy = new TrustStrategy() {
+
+			@Override
+			public boolean isTrusted(java.security.cert.X509Certificate[] chain, String authType)
+					throws java.security.cert.CertificateException {
+				return true;
+			}
+		};
+		SSLContext sslContext = SSLContexts.custom().loadTrustMaterial(null, acceptingTrustStrategy).build();
+
+		SSLConnectionSocketFactory csf = new SSLConnectionSocketFactory(sslContext);
+
+		CloseableHttpClient httpClient = HttpClients.custom().setSSLSocketFactory(csf)
+				// .setProxy(new HttpHost(ConstantsKeys.ipAddress, ConstantsKeys.portNumber))
+				.build();
+
+		HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
+
+		requestFactory.setHttpClient(httpClient);
+		RestTemplate restTemplate = new RestTemplate(requestFactory);
+		return restTemplate;
+	}
+
+}
